@@ -1,0 +1,10 @@
+# Auto detect text files and normalize line endings
+* text=auto eol=lf
+
+# Binary map & image assets
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff2 binary

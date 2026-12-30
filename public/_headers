@@ -1,0 +1,6 @@
+# Cache bundled official 4K/8K map assets and heightmaps aggressively
+/maps/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
