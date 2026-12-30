@@ -14,6 +14,7 @@ import {
   Trash2,
   Unlock,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { ESPORTS_COLORS, MAP_REGISTRY, getZoneSpecs } from '../data/mapRegistry';
@@ -58,6 +59,8 @@ export function RightInspector() {
   const updateTeamConfig = useStudioStore((s) => s.updateTeamConfig);
   const setSelectedTeamSlot = useStudioStore((s) => s.setSelectedTeamSlot);
   const setTool = useStudioStore((s) => s.setTool);
+  const setRightPanelOpen = useStudioStore((s) => s.setRightPanelOpen);
+  const showToast = useStudioStore((s) => s.showToast);
   const updateDrawing = useStudioStore((s) => s.updateDrawing);
   const deleteSelected = useStudioStore((s) => s.deleteSelected);
   const setPlanePath = useStudioStore((s) => s.setPlanePath);
@@ -78,8 +81,28 @@ export function RightInspector() {
     selectedObjectKind === 'drawing' ? drawings.find((d) => d.id === selectedObjectId) : null;
 
   return (
-    <aside className="fixed right-3 top-16 bottom-20 w-72 z-30 glass-panel rounded-2xl flex flex-col overflow-hidden">
-      {/* Segmented Tabs */}
+    <>
+      {/* Mobile backdrop tap-to-close */}
+      <div
+        className="fixed inset-0 z-20 bg-black/40 md:hidden"
+        onClick={() => setRightPanelOpen(false)}
+      />
+
+      <aside className="fixed z-30 left-2 right-2 bottom-2 max-h-[70dvh] md:left-auto md:right-3 md:top-16 md:bottom-20 md:w-72 md:max-h-none glass-panel rounded-2xl flex flex-col overflow-hidden">
+        {/* Mobile grab handle + close bar */}
+        <div className="flex md:hidden items-center justify-between px-3 pt-2 pb-1">
+          <span className="w-8" />
+          <span className="w-10 h-1 rounded-full bg-slate-600/80" />
+          <button
+            onClick={() => setRightPanelOpen(false)}
+            title="Close inspector"
+            className="w-8 h-6 rounded-lg bg-slate-800/80 text-slate-300 flex items-center justify-center"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Segmented Tabs */}
       <div className="p-1.5 border-b border-slate-800 grid grid-cols-3 gap-1 shrink-0">
         <button
           onClick={() => setTab('zones')}
@@ -252,10 +275,14 @@ export function RightInspector() {
               </div>
 
               <button
-                onClick={() =>
-                  setZoneDeployPhase(zoneDeployPhase === activePhase ? null : activePhase)
-                }
-                className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition ${
+                onClick={() => {
+                  const next = zoneDeployPhase === activePhase ? null : activePhase;
+                  setZoneDeployPhase(next);
+                  if (next !== null && typeof window !== 'undefined' && window.innerWidth < 768) {
+                    setRightPanelOpen(false);
+                  }
+                }}
+                className={`w-full py-2 md:py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition ${
                   zoneDeployPhase === activePhase
                     ? 'bg-cyan-500 text-[#0B0E14] border-cyan-300 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
                     : 'bg-cyan-500/15 hover:bg-cyan-500/25 border-cyan-500/40 text-cyan-200'
@@ -465,9 +492,13 @@ export function RightInspector() {
                     onClick={() => {
                       setSelectedTeamSlot(tc.slot);
                       setTool('team');
+                      if (typeof window !== 'undefined' && window.innerWidth < 768 && !isFull) {
+                        setRightPanelOpen(false);
+                        showToast(`Tap map to place ${tc.tag} — P${count + 1}`);
+                      }
                     }}
-                    title={`Select Slot ${tc.slot} to click-place on map`}
-                    className="w-6 h-6 rounded-full text-[10px] font-black text-[#0B0E14] shrink-0 shadow hover:scale-105 transition"
+                    title={isFull ? `${tc.tag} full (4/4)` : `Select Slot ${tc.slot} to click/tap-place on map`}
+                    className="w-7 h-7 md:w-6 md:h-6 rounded-full text-[10px] font-black text-[#0B0E14] shrink-0 shadow hover:scale-105 transition"
                     style={{ backgroundColor: tc.color }}
                   >
                     {tc.slot}
@@ -577,6 +608,7 @@ export function RightInspector() {
           </div>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

@@ -810,6 +810,7 @@ export const Scene3D = React.forwardRef<Scene3DHandle>(function Scene3D(_, ref) 
   const interaction3DMode = useStudioStore((s) => s.interaction3DMode);
   const elevationScale = useStudioStore((s) => s.elevationScale);
   const zoneDeployPhase = useStudioStore((s) => s.zoneDeployPhase);
+  const showHUD = useStudioStore((s) => s.showHUD);
   const setInteraction3DMode = useStudioStore((s) => s.setInteraction3DMode);
   const setElevationScale = useStudioStore((s) => s.setElevationScale);
   const addTeamMarker = useStudioStore((s) => s.addTeamMarker);
@@ -845,7 +846,7 @@ export const Scene3D = React.forwardRef<Scene3DHandle>(function Scene3D(_, ref) 
 
   return (
     <div
-      className={`relative w-full h-full bg-[#385b7f] ${
+      className={`relative w-full h-full bg-[#385b7f] touch-canvas ${
         isDragOver ? 'ring-2 ring-inset ring-cyan-400' : ''
       }`}
       onDragOver={handleDragOver}
@@ -867,53 +868,55 @@ export const Scene3D = React.forwardRef<Scene3DHandle>(function Scene3D(_, ref) 
         </div>
       )}
 
-      {/* 3D Mode Controls Overlay */}
-      <div className="absolute bottom-20 left-16 z-20 flex items-center gap-2">
-        <div className="glass-panel rounded-xl p-1 flex items-center gap-1">
-          <button
-            onClick={() => setInteraction3DMode('orbit')}
-            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-[11px] font-medium transition ${
-              interaction3DMode === 'orbit'
-                ? 'bg-amber-500 text-[#0B0E14] font-semibold'
-                : 'text-slate-300 hover:bg-slate-800'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            Orbit Camera
-          </button>
-          <button
-            onClick={() => setInteraction3DMode('draw')}
-            className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-[11px] font-medium transition ${
-              interaction3DMode === 'draw'
-                ? 'bg-cyan-500 text-[#0B0E14] font-semibold'
-                : 'text-slate-300 hover:bg-slate-800'
-            }`}
-          >
-            <Pencil className="w-3.5 h-3.5" />
-            Draw on Terrain
-          </button>
-        </div>
+      {/* 3D Mode Controls Overlay (hidden in Zen draw mode, thumb-friendly on mobile) */}
+      {showHUD && (
+        <div className="absolute bottom-16 md:bottom-20 safe-left md:left-16 z-20 flex flex-wrap items-center gap-1.5 max-w-[92vw]">
+          <div className="glass-panel rounded-xl p-1 flex items-center gap-1">
+            <button
+              onClick={() => setInteraction3DMode('orbit')}
+              className={`px-2 md:px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-[10px] md:text-[11px] font-medium transition active:scale-95 ${
+                interaction3DMode === 'orbit'
+                  ? 'bg-amber-500 text-[#0B0E14] font-semibold'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              Orbit
+            </button>
+            <button
+              onClick={() => setInteraction3DMode('draw')}
+              className={`px-2 md:px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-[10px] md:text-[11px] font-medium transition active:scale-95 ${
+                interaction3DMode === 'draw'
+                  ? 'bg-cyan-500 text-[#0B0E14] font-semibold'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Draw
+            </button>
+          </div>
 
-        <div className="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 text-[10px] font-mono text-slate-300">
-          <span>RELIEF</span>
-          <input
-            type="range"
-            min={0.5}
-            max={3.5}
-            step={0.1}
-            value={elevationScale}
-            onChange={(e) => setElevationScale(Number(e.target.value))}
-            className="w-20 tactical-slider"
-          />
-          <span className="text-amber-400">
-            {elevationScale === 1 ? '1.0× REAL' : `${elevationScale.toFixed(1)}×`}
-          </span>
-        </div>
+          <div className="glass-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-[10px] font-mono text-slate-300">
+            <span>RELIEF</span>
+            <input
+              type="range"
+              min={0.5}
+              max={3.5}
+              step={0.1}
+              value={elevationScale}
+              onChange={(e) => setElevationScale(Number(e.target.value))}
+              className="w-16 md:w-20 tactical-slider"
+            />
+            <span className="text-amber-400">
+              {elevationScale === 1 ? '1.0×' : `${elevationScale.toFixed(1)}×`}
+            </span>
+          </div>
 
-        <div className="hidden md:block glass-panel rounded-xl px-2.5 py-1.5 text-[10px] font-mono text-slate-400">
-          {MAP_REGISTRY[mapId].name.toUpperCase()} • MAX {MAP_REGISTRY[mapId].elevationMaxMeters}m
+          <div className="hidden lg:block glass-panel rounded-xl px-2.5 py-1.5 text-[10px] font-mono text-slate-400">
+            {MAP_REGISTRY[mapId].name.toUpperCase()} • MAX {MAP_REGISTRY[mapId].elevationMaxMeters}m
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 });

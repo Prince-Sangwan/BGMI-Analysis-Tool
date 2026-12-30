@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Eye, Lock, Pause, Play, Radio } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, Lock, Pause, Play, Radio } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 
 export function BottomTimeline() {
@@ -9,12 +9,14 @@ export function BottomTimeline() {
   const simSpeed = useStudioStore((s) => s.simSpeed);
   const simProgress = useStudioStore((s) => s.simProgress);
   const zoneDisplay = useStudioStore((s) => s.zoneDisplay);
+  const timelineOpen = useStudioStore((s) => s.timelineOpen);
 
   const setActivePhase = useStudioStore((s) => s.setActivePhase);
   const setIsSimulating = useStudioStore((s) => s.setIsSimulating);
   const setSimSpeed = useStudioStore((s) => s.setSimSpeed);
   const setSimProgress = useStudioStore((s) => s.setSimProgress);
   const updateZoneDisplay = useStudioStore((s) => s.updateZoneDisplay);
+  const setTimelineOpen = useStudioStore((s) => s.setTimelineOpen);
 
   // Smooth shrink animation loop using requestAnimationFrame
   useEffect(() => {
@@ -28,7 +30,6 @@ export function BottomTimeline() {
       const st = useStudioStore.getState();
       if (!st.isSimulating) return;
 
-      // Shrink transition takes ~3.5 seconds at 1x speed for fast tactical review
       const step = (dt * st.simSpeed) / 3.5;
       const nextProgress = st.simProgress + step;
 
@@ -63,15 +64,35 @@ export function BottomTimeline() {
     setSimSpeed(simSpeed === 1 ? 2 : simSpeed === 2 ? 4 : 1);
   };
 
+  const activeLocked = Boolean(safeZones[activePhase - 1]?.locked);
+
+  // Retracted compact pill
+  if (!timelineOpen) {
+    return (
+      <footer className="fixed safe-bottom safe-right md:right-auto md:left-1/2 md:-translate-x-1/2 z-30 flex items-center gap-1.5">
+        <button
+          onClick={() => setTimelineOpen(true)}
+          title="Expand Circle 1–9 Timeline"
+          className="glass-panel rounded-full px-3 py-2 flex items-center gap-1.5 font-mono text-[11px] font-bold text-white border border-slate-700/90 shadow-[0_8px_24px_rgba(0,0,0,0.5)] active:scale-95 transition"
+        >
+          <span className="w-2 h-2 rounded-full bg-cyan-400" />
+          <span>C{activePhase}</span>
+          {activeLocked && <Lock className="w-3 h-3 text-amber-400" />}
+          <ChevronUp className="w-3.5 h-3.5 text-amber-400" />
+        </button>
+      </footer>
+    );
+  }
+
   return (
-    <footer className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] pointer-events-auto">
-      <div className="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2.5 flex-wrap justify-center">
+    <footer className="fixed safe-bottom left-1/2 -translate-x-1/2 z-30 max-w-[96vw] pointer-events-auto">
+      <div className="glass-panel rounded-2xl px-2.5 md:px-3 py-1.5 md:py-2 flex items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
         {/* Play/Pause & Speed */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={togglePlay}
             title={isSimulating ? 'Pause shrink simulation' : 'Play shrink simulation'}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition ${
+            className={`w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-95 ${
               isSimulating
                 ? 'bg-cyan-500 text-[#0B0E14] shadow-[0_0_12px_rgba(6,182,212,0.5)]'
                 : 'bg-amber-500 text-[#0B0E14] shadow-[0_0_12px_rgba(245,158,11,0.4)] hover:bg-amber-400'
@@ -88,10 +109,10 @@ export function BottomTimeline() {
           </button>
         </div>
 
-        <span className="h-5 w-px bg-slate-700/80 hidden sm:block" />
+        <span className="h-5 w-px bg-slate-700/80 shrink-0" />
 
         {/* Circle 1–9 Pills */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((phase) => {
             const active = activePhase === phase;
             const passed = phase < activePhase;
@@ -101,7 +122,7 @@ export function BottomTimeline() {
                 key={phase}
                 onClick={() => setActivePhase(phase)}
                 title={`Jump to Circle ${phase} (Key ${phase})${isLocked ? ' — Fixed/Locked' : ''}`}
-                className={`relative px-2.5 h-8 rounded-lg font-mono text-[11px] font-bold transition overflow-hidden border ${
+                className={`relative px-2.5 h-8 rounded-lg font-mono text-[11px] font-bold transition overflow-hidden border active:scale-95 ${
                   active
                     ? phase === 9
                       ? 'bg-rose-500/25 border-rose-400 text-rose-200 shadow-[0_0_10px_rgba(244,63,94,0.35)]'
@@ -128,10 +149,10 @@ export function BottomTimeline() {
           })}
         </div>
 
-        <span className="h-5 w-px bg-slate-700/80 hidden md:block" />
+        <span className="h-5 w-px bg-slate-700/80 shrink-0" />
 
         {/* Visibility Toggles */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() =>
               updateZoneDisplay({
@@ -175,6 +196,15 @@ export function BottomTimeline() {
             Blue Tint
           </button>
         </div>
+
+        {/* Retract Timeline Button */}
+        <button
+          onClick={() => setTimelineOpen(false)}
+          title="Retract timeline bar"
+          className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-amber-300 border border-slate-800 transition ml-0.5"
+        >
+          <ChevronDown className="w-3.5 h-3.5" />
+        </button>
       </div>
     </footer>
   );

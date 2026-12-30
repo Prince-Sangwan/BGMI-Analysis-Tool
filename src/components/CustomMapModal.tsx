@@ -146,7 +146,7 @@ export function CustomMapModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="glass-panel rounded-2xl w-full max-w-2xl overflow-hidden border border-slate-700">
+      <div className="glass-panel rounded-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto tactical-scroll border border-slate-700">
         <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">

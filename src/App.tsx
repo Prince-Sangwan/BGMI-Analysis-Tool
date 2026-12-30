@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Eye } from 'lucide-react';
 import { BottomTimeline } from './components/BottomTimeline';
 import { Canvas2D, Canvas2DHandle } from './components/Canvas2D';
 import { CustomMapModal } from './components/CustomMapModal';
@@ -24,6 +25,8 @@ export default function App() {
   const viewMode = useStudioStore((s) => s.viewMode);
   const mapId = useStudioStore((s) => s.mapId);
   const toast = useStudioStore((s) => s.toast);
+  const showHUD = useStudioStore((s) => s.showHUD);
+  const setShowHUD = useStudioStore((s) => s.setShowHUD);
   const bumpMapAssetVersion = useStudioStore((s) => s.bumpMapAssetVersion);
   const showToast = useStudioStore((s) => s.showToast);
 
@@ -115,20 +118,22 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0B0E14] text-slate-100">
+    <div className="relative w-screen h-[100dvh] overflow-hidden bg-[#0B0E14] text-slate-100">
       <KeyboardShortcuts />
 
-      {/* Main Full-Viewport Canvas Area */}
-      <main className="w-full h-full flex">
+      {/* Main Full-Viewport Canvas Area (stacked top/bottom on phones, side-by-side on tablet/desktop) */}
+      <main className={`w-full h-full flex ${viewMode === 'split' ? 'flex-col md:flex-row' : ''}`}>
         {(viewMode === '2d' || viewMode === 'split') && (
           <div
-            className={`relative h-full ${
-              viewMode === 'split' ? 'w-1/2 border-r border-slate-800' : 'w-full'
+            className={`relative ${
+              viewMode === 'split'
+                ? 'w-full h-1/2 md:w-1/2 md:h-full border-b md:border-b-0 md:border-r border-slate-800'
+                : 'w-full h-full'
             }`}
           >
             <Canvas2D ref={canvas2DRef} />
-            {viewMode === 'split' && (
-              <div className="absolute top-16 left-16 pointer-events-none px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-[10px] font-mono text-amber-300">
+            {viewMode === 'split' && showHUD && (
+              <div className="absolute top-16 left-3 md:left-16 pointer-events-none px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-[9px] md:text-[10px] font-mono text-amber-300">
                 2D TACTICAL
               </div>
             )}
@@ -136,12 +141,16 @@ export default function App() {
         )}
 
         {(viewMode === '3d' || viewMode === 'split') && (
-          <div className={`relative h-full ${viewMode === 'split' ? 'w-1/2' : 'w-full'}`}>
+          <div
+            className={`relative ${
+              viewMode === 'split' ? 'w-full h-1/2 md:w-1/2 md:h-full' : 'w-full h-full'
+            }`}
+          >
             <ErrorBoundary fallbackTitle="3D Terrain Engine Unavailable">
               <Scene3D ref={scene3DRef} />
             </ErrorBoundary>
-            {viewMode === 'split' && (
-              <div className="absolute top-16 left-4 pointer-events-none px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-[10px] font-mono text-cyan-300">
+            {viewMode === 'split' && showHUD && (
+              <div className="absolute top-2 md:top-16 left-3 pointer-events-none px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-[9px] md:text-[10px] font-mono text-cyan-300">
                 3D TERRAIN
               </div>
             )}
@@ -149,18 +158,31 @@ export default function App() {
         )}
       </main>
 
-      {/* Glassmorphic Floating HUDs */}
-      <TopBar onExportPng={handleExportPng} />
-      <LeftToolbar />
-      <RightInspector />
-      <BottomTimeline />
+      {/* Glassmorphic Retractable Floating HUDs */}
+      {showHUD ? (
+        <>
+          <TopBar onExportPng={handleExportPng} />
+          <LeftToolbar />
+          <RightInspector />
+          <BottomTimeline />
+        </>
+      ) : (
+        <button
+          onClick={() => setShowHUD(true)}
+          title="Show all HUD toolbars"
+          className="fixed safe-top safe-right z-50 glass-panel rounded-full px-3.5 py-2 flex items-center gap-2 text-xs font-semibold text-amber-300 border border-amber-500/50 shadow-[0_0_20px_rgba(245,158,11,0.3)] active:scale-95 transition"
+        >
+          <Eye className="w-4 h-4" />
+          <span>Show Tools</span>
+        </button>
+      )}
       <CustomMapModal />
 
       {/* Transient Toast Notification */}
       {toast && (
         <div
           key={toast.id}
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none glass-panel rounded-full px-4 py-1.5 text-xs font-medium text-amber-200 border border-amber-500/40 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] text-center pointer-events-none glass-panel rounded-full px-4 py-1.5 text-[11px] md:text-xs font-medium text-amber-200 border border-amber-500/40 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
         >
           {toast.message}
         </div>

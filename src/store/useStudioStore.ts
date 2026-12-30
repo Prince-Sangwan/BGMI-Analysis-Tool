@@ -37,6 +37,10 @@ import { getOrCreateMapAssets, isWaterAt } from '../utils/proceduralMaps';
 const STORAGE_KEY = 'bgmi_tactical_studio_board_v1';
 const MAX_HISTORY = 50;
 
+function isCompactViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 768;
+}
+
 function cloneBoard(b: BoardSnapshot): BoardSnapshot {
   return JSON.parse(JSON.stringify(b)) as BoardSnapshot;
 }
@@ -189,7 +193,10 @@ export interface StudioState {
   cursorUV: NormalizedPoint | null;
   zoom2D: number;
   elevationScale: number;
+  leftToolbarOpen: boolean;
   rightPanelOpen: boolean;
+  timelineOpen: boolean;
+  topBarOpen: boolean;
   showSettingsModal: boolean;
   showHUD: boolean;
   mapAssetVersion: Record<MapId, number>;
@@ -270,9 +277,13 @@ export interface StudioState {
   setCursorUV: (p: NormalizedPoint | null) => void;
   setZoom2D: (z: number) => void;
   setElevationScale: (s: number) => void;
+  setLeftToolbarOpen: (open: boolean) => void;
   setRightPanelOpen: (open: boolean) => void;
+  setTimelineOpen: (open: boolean) => void;
+  setTopBarOpen: (open: boolean) => void;
   setShowSettingsModal: (open: boolean) => void;
   setShowHUD: (show: boolean) => void;
+  collapseAllPanels: () => void;
   bumpMapAssetVersion: (mapId: MapId, meta?: CustomMapMeta) => void;
   showToast: (message: string) => void;
 }
@@ -337,7 +348,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   cursorUV: null,
   zoom2D: 1,
   elevationScale: MAP_REGISTRY[initial.mapId].defaultElevationScale,
-  rightPanelOpen: true,
+  leftToolbarOpen: !isCompactViewport(),
+  rightPanelOpen: !isCompactViewport(),
+  timelineOpen: !isCompactViewport(),
+  topBarOpen: true,
   showSettingsModal: false,
   showHUD: true,
   mapAssetVersion: { erangel: 1, miramar: 1, sanhok: 1, vikendi: 1, rondo: 1 },
@@ -858,9 +872,18 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setCursorUV: (cursorUV) => set({ cursorUV }),
   setZoom2D: (zoom2D) => set({ zoom2D }),
   setElevationScale: (elevationScale) => set({ elevationScale }),
+  setLeftToolbarOpen: (leftToolbarOpen) => set({ leftToolbarOpen }),
   setRightPanelOpen: (rightPanelOpen) => set({ rightPanelOpen }),
+  setTimelineOpen: (timelineOpen) => set({ timelineOpen }),
+  setTopBarOpen: (topBarOpen) => set({ topBarOpen }),
   setShowSettingsModal: (showSettingsModal) => set({ showSettingsModal }),
   setShowHUD: (showHUD) => set({ showHUD }),
+  collapseAllPanels: () =>
+    set({
+      leftToolbarOpen: false,
+      rightPanelOpen: false,
+      timelineOpen: false,
+    }),
 
   bumpMapAssetVersion: (mapId, meta) =>
     set((st) => ({

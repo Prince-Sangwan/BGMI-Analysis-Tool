@@ -228,6 +228,19 @@ export const Canvas2D = React.forwardRef<Canvas2DHandle>(function Canvas2D(_, re
   const eraserHistoryPushedRef = useRef(false);
   const shapeNodeRefs = useRef<Map<string, Konva.Node>>(new Map());
 
+  // Multi-touch pinch-zoom & two-finger pan state
+  const isPinchingRef = useRef(false);
+  const pinchStartRef = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    scale: number;
+    vx: number;
+    vy: number;
+  } | null>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
   const mapDef = MAP_REGISTRY[mapId];
 
   // Fetch cached official/custom/procedural map assets
@@ -280,11 +293,13 @@ export const Canvas2D = React.forwardRef<Canvas2DHandle>(function Canvas2D(_, re
     return tiles;
   }, [mapAssets.isOfficialDiffuse, mapAssets.isCustomDiffuse, mapId, view.scale, view.x, view.y, size.width, size.height, tileTick]);
 
-  // Fit map cleanly inside container on initial mount & resize
+  // Fit map cleanly inside container on initial mount & resize (tight margins on mobile!)
   const fitToContainer = useCallback((w: number, h: number) => {
-    const pad = 52;
-    const availW = Math.max(200, w - pad * 2);
-    const availH = Math.max(200, h - pad * 2.4);
+    const isNarrow = w < 768;
+    const padX = isNarrow ? 8 : 52;
+    const padY = isNarrow ? 64 : 112;
+    const availW = Math.max(180, w - padX * 2);
+    const availH = Math.max(180, h - padY);
     const fitScale = Math.min(availW / REF_MAP_PX, availH / REF_MAP_PX);
     setView({
       x: (w - REF_MAP_PX * fitScale) / 2,
@@ -492,7 +507,86 @@ export const Canvas2D = React.forwardRef<Canvas2DHandle>(function Canvas2D(_, re
     setZoom2D(newScale);
   };
 
+  // Native two-finger Pinch-to-Zoom & Two-Finger Pan for phones and tablets
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const getTouchMetrics = (t1: Touch, t2: Touch, rect: DOMRect) => ({
+      dist: Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)),
+      midX: (t1.clientX + t2.clientX) / 2 - rect.left,
+      midY: (t1.clientY + t2.clientY) / 2 - rect.top,
+    });
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+        // Cancel any accidental 1-finger ink stroke before pinch started
+        isDrawingRef.current = false;
+        isPanningRef.current = false;
+        isErasingRef.current = false;
+        clearHoldTimer();
+        setActiveStroke(null);
+        strokePtsRef.current = [];
+        snappedResultRef.current = null;
+        quickPreviewRef.current = null;
+        setQuickPreview(null);
+        setArrowDraft(null);
+        setPlaneDraft(null);
+
+        isPinchingRef.current = true;
+        const rect = el.getBoundingClientRect();
+        const m = getTouchMetrics(e.touches[0], e.touches[1], rect);
+        pinchStartRef.current = {
+          dist: m.dist,
+          midX: m.midX,
+          midY: m.midY,
+          scale: viewRef.current.scale,
+          vx: viewRef.current.x,
+          vy: viewRef.current.y,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isPinchingRef.current || !pinchStartRef.current || e.touches.length < 2) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const m = getTouchMetrics(e.touches[0], e.touches[1], rect);
+      const start = pinchStartRef.current;
+      const newScale = Math.min(12, Math.max(0.32, start.scale * (m.dist / start.dist)));
+      const mapPointX = (start.midX - start.vx) / start.scale;
+      const mapPointY = (start.midY - start.vy) / start.scale;
+      setView({
+        x: m.midX - mapPointX * newScale,
+        y: m.midY - mapPointY * newScale,
+        scale: newScale,
+      });
+      setZoom2D(newScale);
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        isPinchingRef.current = false;
+        pinchStartRef.current = null;
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [setZoom2D]);
+
   const handlePointerDown = (e: Konva.KonvaEventObject<PointerEvent | MouseEvent>) => {
+    if (isPinchingRef.current) return;
+    if ('touches' in e.evt && (e.evt as unknown as TouchEvent).touches?.length >= 2) return;
     const stage = stageRef.current;
     if (!stage) return;
     const pos = stage.getPointerPosition();
@@ -613,6 +707,7 @@ export const Canvas2D = React.forwardRef<Canvas2DHandle>(function Canvas2D(_, re
   };
 
   const handlePointerMove = () => {
+    if (isPinchingRef.current) return;
     const stage = stageRef.current;
     if (!stage) return;
     const pos = stage.getPointerPosition();
@@ -1151,7 +1246,7 @@ export const Canvas2D = React.forwardRef<Canvas2DHandle>(function Canvas2D(_, re
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full bg-[#070A0F] overflow-hidden ${cursorClass} ${
+      className={`relative w-full h-full bg-[#070A0F] overflow-hidden touch-canvas ${cursorClass} ${
         isDragOver ? 'ring-2 ring-inset ring-cyan-400' : ''
       }`}
       onContextMenu={(e) => e.preventDefault()}
@@ -1886,6 +1981,33 @@ export const Canvas2D = React.forwardRef<Canvas2DHandle>(function Canvas2D(_, re
           </Group>
         </Layer>
       </Stage>
+
+      {/* Mobile/Touch Ruler Finish Button */}
+      {tool === 'ruler' && rulerDraft.length >= 1 && (
+        <div className="fixed left-1/2 bottom-20 -translate-x-1/2 z-40 flex items-center gap-1.5">
+          {rulerDraft.length >= 2 && (
+            <button
+              onClick={() => {
+                addRuler(rulerDraft);
+                setRulerDraft([]);
+                setRulerCursor(null);
+              }}
+              className="glass-panel px-3.5 py-2 rounded-full bg-amber-500 text-[#0B0E14] font-mono text-xs font-bold shadow-lg active:scale-95 transition"
+            >
+              Finish Ruler ({rulerDraft.length} pts)
+            </button>
+          )}
+          <button
+            onClick={() => {
+              setRulerDraft([]);
+              setRulerCursor(null);
+            }}
+            className="glass-panel px-3 py-2 rounded-full text-slate-200 font-mono text-xs active:scale-95 transition"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Custom Zone Deployment Mode Banner */}
       {zoneDeployPhase !== null && (
